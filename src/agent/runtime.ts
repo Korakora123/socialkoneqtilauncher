@@ -12,6 +12,7 @@ import type {
 import { connectProfile, type BrowserSession } from './browser';
 import { BrainClient, BrainError } from './brainClient';
 import { downloadToTemp, type DownloadFn } from './download';
+import { AdsPowerEngine, type BrowserEngine } from './engine';
 import { Heartbeat, ramUsage } from './heartbeat';
 import { executeJob } from './jobRunner';
 import { ProfileLocks } from './locks';
@@ -50,6 +51,8 @@ export interface RuntimeOptions {
     brain?: (cfg: AgentConfig, version: string) => BrainClient;
     adspower?: (cfg: AgentConfig) => AdsPowerClient;
     connect?: (ws: string, logger: Logger) => Promise<BrowserSession>;
+    /** GAP-25a: override the whole BrowserEngine (takes precedence over adspower+connect). */
+    engine?: (cfg: AgentConfig, logger: Logger) => BrowserEngine;
     download?: DownloadFn;
     sleep?: SleepFn;
   };
@@ -234,9 +237,22 @@ export class AgentRuntime {
     this.updateHealthByJob(job.id, { state: 'running' });
     const agentId = this.registration?.agent_id ?? this.cfg.agent_id ?? '';
     try {
+      // GAP-25a: build engine — factory override > AdsPowerEngine(adspower+connect) > legacy path.
+      const engineFactory = this.opts.factories?.engine;
+      const resolvedEngine: BrowserEngine | undefined = engineFactory
+        ? engineFactory(this.cfg, this.log)
+        : new AdsPowerEngine(
+            this.adspower,
+            this.opts.factories?.connect
+              ? (ws: string) => this.opts.factories!.connect!(ws, this.log)
+              : connectProfile,
+          );
+
       const result = await executeJob(job, {
         agentId: () => agentId,
         fetchPlaybook: (type) => this.brain.playbook(type),
+        engine: resolvedEngine,
+        // Legacy fields kept for safety (ignored when engine is set).
         adspower: this.adspower,
         connect: (ws) => (this.opts.factories?.connect ?? connectProfile)(ws, this.log),
         download: this.opts.factories?.download ?? downloadToTemp,

@@ -1,6 +1,7 @@
 import type { ErrorCode, Job, JobResultRequest, Playbook } from '../shared/contract';
 import type { BrowserSession } from './browser';
 import type { DownloadFn } from './download';
+import type { BrowserEngine } from './engine';
 import { runPlaybook } from './executor';
 import type { AdsPowerClient } from './profileManager';
 import type { SessionStore } from './sessionVault';
@@ -9,8 +10,15 @@ import { AgentError, errorMessage, type Logger, type SleepFn } from './util';
 export interface JobRunnerDeps {
   agentId: () => string;
   fetchPlaybook: (type: string) => Promise<Playbook>;
-  adspower: Pick<AdsPowerClient, 'start' | 'stop'>;
-  connect: (wsEndpoint: string) => Promise<BrowserSession>;
+  /**
+   * GAP-25a: preferred path — a BrowserEngine handles start/connect/stop atomically.
+   * When provided, `adspower` and `connect` are ignored.
+   */
+  engine?: BrowserEngine;
+  /** Legacy path (kept for backward compat with existing tests). Ignored when `engine` is set. */
+  adspower?: Pick<AdsPowerClient, 'start' | 'stop'>;
+  /** Legacy path. Ignored when `engine` is set. */
+  connect?: (wsEndpoint: string) => Promise<BrowserSession>;
   download: DownloadFn;
   sleep: SleepFn;
   sessions?: SessionStore;
@@ -62,12 +70,20 @@ export async function executeJob(job: Job, deps: JobRunnerDeps, signal?: AbortSi
       throw new AgentError('INTERNAL', `Playbook unavailable: ${errorMessage(e)}`);
     }
     if (ctrl.signal.aborted) throw ctrl.signal.reason instanceof AgentError ? ctrl.signal.reason : cancelledByBrain();
-    const started = await deps.adspower.start(job.adspower_profile_id);
-    profileStarted = true;
-    try {
-      session = await deps.connect(started.wsEndpoint);
-    } catch (e) {
-      throw new AgentError('ADSPOWER_ERROR', `Could not attach to profile browser: ${errorMessage(e)}`);
+
+    // GAP-25a: BrowserEngine path (preferred) vs legacy adspower+connect path.
+    if (deps.engine) {
+      session = await deps.engine.connect({ profileId: job.adspower_profile_id, logger: deps.logger });
+      profileStarted = true;
+    } else {
+      if (!deps.adspower || !deps.connect) throw new AgentError('INTERNAL', 'No browser engine configured');
+      const started = await deps.adspower.start(job.adspower_profile_id);
+      profileStarted = true;
+      try {
+        session = await deps.connect(started.wsEndpoint);
+      } catch (e) {
+        throw new AgentError('ADSPOWER_ERROR', `Could not attach to profile browser: ${errorMessage(e)}`);
+      }
     }
     const out = await runPlaybook(job, playbook, {
       driver: session.driver,
@@ -109,9 +125,13 @@ export async function executeJob(job: Job, deps: JobRunnerDeps, signal?: AbortSi
     signal?.removeEventListener('abort', onParentAbort);
     if (session) await session.close().catch(() => undefined);
     if (profileStarted) {
-      await deps.adspower.stop(job.adspower_profile_id).catch((e: unknown) => {
-        deps.logger.warn('adspower stop failed', { job_id: job.id, reason: e instanceof AgentError ? e.code : 'unknown' });
-      });
+      if (deps.engine) {
+        await deps.engine.disconnect(job.adspower_profile_id, deps.logger);
+      } else {
+        await deps.adspower?.stop(job.adspower_profile_id).catch((e: unknown) => {
+          deps.logger.warn('adspower stop failed', { job_id: job.id, reason: e instanceof AgentError ? e.code : 'unknown' });
+        });
+      }
     }
   }
 }
