@@ -87,6 +87,15 @@ export class Executor {
     // Refuse an unsupported playbook before touching the browser.
     const bad = findUnknownAction(steps);
     if (bad) throw new AgentError('UNKNOWN', `Unsupported step action: ${bad.action}`, bad.id || undefined);
+
+    // GAP-24: resume from a previously completed step on retry.
+    const resumeFrom = typeof this.job.payload?.resume_from_step === 'number'
+      ? Math.max(0, Math.floor(this.job.payload.resume_from_step))
+      : 0;
+    if (resumeFrom > 0 && typeof this.job.payload?._resumed_outputs === 'object' && this.job.payload._resumed_outputs !== null) {
+      Object.assign(this.outputs, this.job.payload._resumed_outputs as Record<string, unknown>);
+    }
+
     if (this.playbook.start_url) {
       const url = resolveString(this.playbook.start_url, this.ctx);
       await this.guarded('start', () => this.navigate(url, 'start'));
@@ -95,6 +104,11 @@ export class Executor {
     for (let i = 0; i < steps.length; i++) {
       this.throwIfAborted();
       const step = steps[i];
+      // Skip already-completed steps on a resumed retry.
+      if (i < resumeFrom) {
+        this.deps.onProgress?.(i + 1, steps.length, stepLabel(step));
+        continue;
+      }
       this.deps.onProgress?.(i + 1, steps.length, stepLabel(step));
       await this.runStep(step);
       this.deps.onStepComplete?.(i, stepLabel(step), { ...this.outputs });

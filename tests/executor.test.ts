@@ -383,3 +383,59 @@ describe('jobRunner', () => {
     expect(res.status).toBe('cancelled');
   });
 });
+
+describe('executor — GAP-24 resume from checkpoint', () => {
+  it('skips already-completed steps and merges _resumed_outputs when resume_from_step is set', async () => {
+    const d = new FakeDriver();
+    d.present = new Set(['#post']);
+
+    const steps = [
+      { id: 's0', action: 'goto', url: 'https://site.test/0' },
+      { id: 's1', action: 'goto', url: 'https://site.test/1' },
+      { id: 's2', action: 'click', selector: '#post' },
+    ] as const;
+
+    const completedSteps: number[] = [];
+    const { out, err } = await run(
+      job({
+        payload: {
+          resume_from_step: 2,
+          _resumed_outputs: { captured_url: 'https://site.test/captured' },
+        },
+      }),
+      playbook([...steps]),
+      d,
+      {
+        onStepComplete: (stepIndex) => { completedSteps.push(stepIndex); },
+      },
+    );
+
+    expect(err).toBeNull();
+    // Steps 0 and 1 were skipped — only goto /0 and /1 navigation should NOT have fired
+    expect(d.calls.filter((c) => c.startsWith('goto'))).toEqual([]);
+    // Step 2 (click) must have run
+    expect(d.calls).toContain('click #post');
+    // onStepComplete only fires for the step that actually ran (index 2)
+    expect(completedSteps).toEqual([2]);
+    // _resumed_outputs were merged into the final outputs
+    expect(out?.outputs.captured_url).toBe('https://site.test/captured');
+  });
+
+  it('runs all steps when resume_from_step is 0 or absent', async () => {
+    const d = new FakeDriver();
+    d.present = new Set(['#a', '#b']);
+    const completedSteps: number[] = [];
+    const { err } = await run(
+      job({ payload: { resume_from_step: 0 } }),
+      playbook([
+        { id: 's0', action: 'click', selector: '#a' },
+        { id: 's1', action: 'click', selector: '#b' },
+      ]),
+      d,
+      { onStepComplete: (i) => { completedSteps.push(i); } },
+    );
+    expect(err).toBeNull();
+    expect(d.calls).toEqual(['click #a', 'click #b']);
+    expect(completedSteps).toEqual([0, 1]);
+  });
+});
