@@ -21,6 +21,11 @@ export interface EngineConnectOptions {
   /** AdsPower profile ID, or a local path/tag for NativeEngine profiles. */
   profileId: string;
   logger: Logger;
+  /**
+   * Full job payload forwarded to engines that need extra context (e.g. NativeEngine reads
+   * `_proxy` = "host:port[:user:pass]" to configure per-profile proxy).
+   */
+  extraPayload?: Record<string, unknown>;
 }
 
 /**
@@ -87,15 +92,7 @@ export class AdsPowerEngine implements BrowserEngine {
   }
 }
 
-// ─────────────────────── NativeEngine stub ───────────────────────
-// Full implementation in GAP-25b (engine-native.ts). This stub is here so
-// the BrowserEngine interface is exercised in tests before the native backend lands.
-
-export class NativeEngine implements BrowserEngine {
-  readonly kind: EngineKind = 'native';
-  async available(): Promise<boolean> { return false; }
-  async connect(_opts: EngineConnectOptions): Promise<BrowserSession> {
-    throw new AgentError('INTERNAL', 'NativeEngine is not yet available — GAP-25b');
-  }
-  async disconnect(_profileId: string, _logger: Logger): Promise<void> { /* nothing to stop */ }
-}
+// ─────────────────────── NativeEngine ───────────────────────
+// Full Playwright-based implementation — see engine-native.ts (GAP-25b).
+export { NativeChromiumEngine as NativeEngine } from './engine-native';
+export type { NativeEngineOptions } from './engine-native';

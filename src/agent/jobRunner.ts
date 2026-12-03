@@ -73,7 +73,11 @@ export async function executeJob(job: Job, deps: JobRunnerDeps, signal?: AbortSi
 
     // GAP-25a: BrowserEngine path (preferred) vs legacy adspower+connect path.
     if (deps.engine) {
-      session = await deps.engine.connect({ profileId: job.adspower_profile_id, logger: deps.logger });
+      session = await deps.engine.connect({
+        profileId: job.adspower_profile_id,
+        logger: deps.logger,
+        extraPayload: job.payload as Record<string, unknown> | undefined,
+      });
       profileStarted = true;
     } else {
       if (!deps.adspower || !deps.connect) throw new AgentError('INTERNAL', 'No browser engine configured');
