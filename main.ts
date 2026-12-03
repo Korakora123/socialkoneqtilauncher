@@ -49,6 +49,7 @@ async function boot(): Promise<void> {
     version: VERSION,
     machineName: hostname(),
     logger,
+    nativeProfilesDir: join(app.getPath('userData'), 'native-profiles'),
     sessions: new SessionVault(join(app.getPath('userData'), 'session-backups'), safeStorageKey(join(app.getPath('userData'), 'session-backups', 'key.bin'))),
     emit: (s) => {
       lastSnapshot = s;
@@ -203,6 +204,7 @@ function settingsView(): SettingsView {
     auto_start: configStore.autoStart(),
     paused: c.paused,
     version: VERSION,
+    browser_engine: c.browser_engine,
   };
 }
 
@@ -241,6 +243,7 @@ function registerIpc(): void {
     if (u.api_key !== undefined) { configStore.setSecrets({ api_key: u.api_key.trim() }); configStore.set({ agent_id: null }); reconnect = true; }
     if (u.adspower_api_key !== undefined) { configStore.setSecrets({ adspower_api_key: u.adspower_api_key.trim() }); reconnect = true; }
     if (u.auto_start !== undefined) { configStore.setAutoStart(u.auto_start); applyAutoStart(u.auto_start); }
+    if (u.browser_engine !== undefined) { configStore.set({ browser_engine: u.browser_engine }); reconnect = true; }
     if (reconnect) void rt().reconfigure();
     return settingsView();
   }));

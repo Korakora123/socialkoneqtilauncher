@@ -12,7 +12,7 @@ import type {
 import { connectProfile, type BrowserSession } from './browser';
 import { BrainClient, BrainError } from './brainClient';
 import { downloadToTemp, type DownloadFn } from './download';
-import { AdsPowerEngine, type BrowserEngine } from './engine';
+import { AdsPowerEngine, NativeEngine, type BrowserEngine } from './engine';
 import { Heartbeat, ramUsage } from './heartbeat';
 import { executeJob } from './jobRunner';
 import { ProfileLocks } from './locks';
@@ -30,6 +30,8 @@ export interface AgentConfig {
   paused: boolean;
   poll_interval_ms: number;
   heartbeat_interval_ms: number;
+  /** GAP-25b: which browser engine to use for job execution. Default 'adspower'. */
+  browser_engine: 'adspower' | 'native';
 }
 
 export interface ConfigStore {
@@ -46,6 +48,8 @@ export interface RuntimeOptions {
   onLatestVersion?: (v: string) => void;
   /** Encrypted local session backups (Protocol 5). Stays on this PC. */
   sessions?: SessionStore;
+  /** Root directory for NativeChromiumEngine per-profile userData dirs (GAP-25b). */
+  nativeProfilesDir?: string;
   /** Injectable for tests. */
   factories?: {
     brain?: (cfg: AgentConfig, version: string) => BrainClient;
@@ -237,16 +241,23 @@ export class AgentRuntime {
     this.updateHealthByJob(job.id, { state: 'running' });
     const agentId = this.registration?.agent_id ?? this.cfg.agent_id ?? '';
     try {
-      // GAP-25a: build engine — factory override > AdsPowerEngine(adspower+connect) > legacy path.
+      // GAP-25a/b: build engine — factory override > configured engine > AdsPowerEngine.
       const engineFactory = this.opts.factories?.engine;
-      const resolvedEngine: BrowserEngine | undefined = engineFactory
-        ? engineFactory(this.cfg, this.log)
-        : new AdsPowerEngine(
-            this.adspower,
-            this.opts.factories?.connect
-              ? (ws: string) => this.opts.factories!.connect!(ws, this.log)
-              : connectProfile,
-          );
+      let resolvedEngine: BrowserEngine;
+      if (engineFactory) {
+        resolvedEngine = engineFactory(this.cfg, this.log);
+      } else if (this.cfg.browser_engine === 'native') {
+        resolvedEngine = new NativeEngine({
+          profilesDir: this.opts.nativeProfilesDir ?? 'native-profiles',
+        });
+      } else {
+        resolvedEngine = new AdsPowerEngine(
+          this.adspower,
+          this.opts.factories?.connect
+            ? (ws: string) => this.opts.factories!.connect!(ws, this.log)
+            : connectProfile,
+        );
+      }
 
       const result = await executeJob(job, {
         agentId: () => agentId,

@@ -209,7 +209,7 @@ describe('known actions', () => {
 describe('runtime — Restore session (Profiles screen)', () => {
   const cfg: AgentConfig = {
     brain_url: 'https://brain.test', api_key: 'k', agent_id: 'a1', adspower_url: 'http://ads.test', adspower_api_key: '',
-    paused: false, poll_interval_ms: 10_000, heartbeat_interval_ms: 60_000,
+    paused: false, poll_interval_ms: 10_000, heartbeat_interval_ms: 60_000, browser_engine: 'adspower',
   };
 
   function make(sessions: MemorySessions) {

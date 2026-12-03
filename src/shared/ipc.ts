@@ -72,6 +72,8 @@ export interface SettingsView {
   auto_start: boolean;
   paused: boolean;
   version: string;
+  /** GAP-25b: active browser engine. */
+  browser_engine: 'adspower' | 'native';
 }
 
 export interface SettingsUpdate {
@@ -80,6 +82,7 @@ export interface SettingsUpdate {
   adspower_url?: string;
   adspower_api_key?: string;
   auto_start?: boolean;
+  browser_engine?: 'adspower' | 'native';
 }
 
 export interface AdsPowerProfile {

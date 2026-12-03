@@ -22,6 +22,7 @@ interface StoreShape {
   poll_interval_ms: number;
   heartbeat_interval_ms: number;
   env_seeded: boolean;
+  browser_engine: 'adspower' | 'native';
 }
 
 const store = new Store<StoreShape>({
@@ -40,6 +41,7 @@ const store = new Store<StoreShape>({
     poll_interval_ms: 10_000,
     heartbeat_interval_ms: 60_000,
     env_seeded: false,
+    browser_engine: 'adspower',
   },
 });
 
@@ -97,6 +99,7 @@ export const configStore: ConfigStore & {
       paused: store.get('paused'),
       poll_interval_ms: store.get('poll_interval_ms'),
       heartbeat_interval_ms: store.get('heartbeat_interval_ms'),
+      browser_engine: store.get('browser_engine'),
     };
   },
   set(patch: Partial<AgentConfig>): void {
@@ -108,6 +111,7 @@ export const configStore: ConfigStore & {
     if (patch.heartbeat_interval_ms !== undefined) store.set('heartbeat_interval_ms', patch.heartbeat_interval_ms);
     if (patch.api_key !== undefined) writeSecret('api_key', patch.api_key);
     if (patch.adspower_api_key !== undefined) writeSecret('adspower_api_key', patch.adspower_api_key);
+    if (patch.browser_engine !== undefined) store.set('browser_engine', patch.browser_engine);
   },
   autoStart: () => store.get('auto_start'),
   setAutoStart: (v: boolean) => store.set('auto_start', v),

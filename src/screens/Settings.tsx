@@ -56,6 +56,14 @@ export function Settings({ snap }: { snap: AgentSnapshot }): JSX.Element {
     if (r.ok) setS(r.data);
   };
 
+  const switchEngine = async (engine: 'adspower' | 'native'): Promise<void> => {
+    setBusy(true);
+    const r = await sk.saveSettings({ browser_engine: engine });
+    setBusy(false);
+    if (r.ok) { setS(r.data); setMsg({ kind: 'ok', text: `Switched to ${engine === 'native' ? 'Native Chromium' : 'AdsPower'} engine — reconnecting…` }); }
+    else setMsg({ kind: 'error', text: r.error.message });
+  };
+
   const updates = async (): Promise<void> => {
     const r = await sk.checkForUpdates();
     setMsg(r.ok ? { kind: r.data.available ? 'ok' : 'info', text: r.data.message } : { kind: 'error', text: r.error.message });
@@ -89,6 +97,33 @@ export function Settings({ snap }: { snap: AgentSnapshot }): JSX.Element {
             placeholder={s.has_adspower_api_key ? 'Saved' : 'Only if AdsPower API security is on'} value={adsKey} onChange={(e) => setAdsKey(e.target.value)} />
         </div>
         <div className="mt-4"><button type="button" className="btn-primary" disabled={busy} onClick={() => void save()}>Save</button></div>
+      </Card>
+
+      <Card title="Browser Engine">
+        <p className="mb-3 text-sm text-ink-2">Choose how the agent opens browser profiles to run jobs.</p>
+        <div className="space-y-2">
+          <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-navy-4"
+            style={{ borderColor: s.browser_engine === 'adspower' ? 'var(--violet)' : 'var(--border)' }}>
+            <input type="radio" name="engine" className="accent-violet-600" checked={s.browser_engine === 'adspower'}
+              onChange={() => void switchEngine('adspower')} disabled={busy} />
+            <span>
+              <span className="font-medium text-ink-1">AdsPower</span>
+              <span className="ml-2 text-ink-2">Uses AdsPower Local API · full anti-fingerprint profile management</span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-navy-4"
+            style={{ borderColor: s.browser_engine === 'native' ? 'var(--violet)' : 'var(--border)' }}>
+            <input type="radio" name="engine" className="accent-violet-600" checked={s.browser_engine === 'native'}
+              onChange={() => void switchEngine('native')} disabled={busy} />
+            <span>
+              <span className="font-medium text-ink-1">Native Chromium</span>
+              <span className="ml-2 text-ink-2">Playwright Chromium directly · no AdsPower required · persistent profile per account</span>
+            </span>
+          </label>
+        </div>
+        {s.browser_engine === 'native' && (
+          <p className="mt-2 text-xs text-ink-2">Profile data is stored in your app data folder under <span className="font-mono">native-profiles/</span>.</p>
+        )}
       </Card>
 
       <Card title="Preferences">

@@ -18,7 +18,7 @@ function makeRuntime(opts: { jobs?: Job[][]; active?: boolean[] } = {}) {
   let cfg: AgentConfig = {
     brain_url: 'https://brain.test/api/gateway', api_key: 'sk_live_test', agent_id: null,
     adspower_url: 'http://localhost:50325', adspower_api_key: '', paused: false,
-    poll_interval_ms: 10_000, heartbeat_interval_ms: 60_000,
+    poll_interval_ms: 10_000, heartbeat_interval_ms: 60_000, browser_engine: 'adspower',
   };
   const queue = opts.jobs ?? [];
   const active = opts.active ?? [];
