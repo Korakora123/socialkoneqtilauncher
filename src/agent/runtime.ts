@@ -282,6 +282,11 @@ export class AgentRuntime {
             return false;
           }
         },
+        reportCheckpoint: (j, stepIndex, stepName, outputs) => {
+          void this.brain.checkpoint({ job_id: j.id, step_index: stepIndex, step_name: stepName, outputs }).catch((e: unknown) => {
+            this.log.warn('checkpoint report failed', { job_id: j.id, step_index: stepIndex, reason: String(e).slice(0, 80) });
+          });
+        },
       }, signal);
       await this.report(result, job);
     } finally {

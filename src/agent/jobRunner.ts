@@ -30,6 +30,11 @@ export interface JobRunnerDeps {
    * the job. Network errors must resolve false (never block a job on a progress call).
    */
   reportProgress?: (job: Job, stepIndex: number, stepTotal: number, label: string) => Promise<boolean>;
+  /**
+   * GAP-24: POST /agent/checkpoint — record a completed step for crash-safe resume.
+   * Fire-and-forget in the caller; errors are logged and swallowed.
+   */
+  reportCheckpoint?: (job: Job, stepIndex: number, stepName: string, outputs: Record<string, unknown>) => void;
 }
 
 const cancelledByBrain = (): AgentError => new AgentError('CANCELLED', 'Cancelled by the brain');
@@ -101,6 +106,9 @@ export async function executeJob(job: Job, deps: JobRunnerDeps, signal?: AbortSi
         void deps.reportProgress(job, i, total, label)
           .then((cancel) => { if (cancel && !ctrl.signal.aborted) ctrl.abort(cancelledByBrain()); })
           .catch(() => undefined);
+      },
+      onStepComplete: (stepIndex, stepName, outputs) => {
+        deps.reportCheckpoint?.(job, stepIndex, stepName, outputs);
       },
     });
     return {

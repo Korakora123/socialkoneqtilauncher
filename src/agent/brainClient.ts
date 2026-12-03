@@ -2,7 +2,8 @@ import axios, { AxiosError, type AxiosInstance } from 'axios';
 import type {
   AgentErrorRequest, AgentProfilesResponse, AgentRegisterRequest, AgentRegisterResponse,
   AgentStatsResponse, AgentUpsertProfileRequest, ApiError, ErrorCode, HealthResponse,
-  HeartbeatRequest, HeartbeatResponse, JobProgressRequest, JobProgressResponse, JobResultRequest, JobResultResponse,
+  HeartbeatRequest, HeartbeatResponse, JobCheckpointListResponse, JobCheckpointRequest,
+  JobProgressRequest, JobProgressResponse, JobResultRequest, JobResultResponse,
   JobsResponse, Playbook, ProfileHealthRequest, ValidateKeyResponse,
 } from '../shared/contract';
 
@@ -88,6 +89,11 @@ export class BrainClient {
   }
   result(req: JobResultRequest): Promise<JobResultResponse> { return this.post('/agent/result', req, 60_000); }
   error(req: AgentErrorRequest): Promise<unknown> { return this.post('/agent/error', req); }
+
+  /** GAP-24: record a completed step so the brain can resume after a crash. */
+  checkpoint(req: JobCheckpointRequest): Promise<{ ok: true }> { return this.post('/agent/checkpoint', req); }
+  /** GAP-24: fetch completed checkpoints for a job (used to decide resume_from_step). */
+  getCheckpoints(jobId: string): Promise<JobCheckpointListResponse> { return this.get(`/agent/checkpoint/${encodeURIComponent(jobId)}`); }
 
   profiles(): Promise<AgentProfilesResponse> { return this.get('/agent/profiles'); }
   upsertProfile(req: AgentUpsertProfileRequest): Promise<unknown> { return this.post('/agent/profiles', req); }

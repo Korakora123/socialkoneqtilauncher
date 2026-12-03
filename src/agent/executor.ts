@@ -32,6 +32,11 @@ export interface ExecutorDeps {
   sessions?: SessionStore;
   /** Called before each top-level step (1-based index). */
   onProgress?: (stepIndex: number, stepTotal: number, label: string) => void;
+  /**
+   * GAP-24: called after each top-level step succeeds (0-based step index).
+   * Fire-and-forget — errors must not propagate to the caller.
+   */
+  onStepComplete?: (stepIndex: number, stepName: string, outputs: Record<string, unknown>) => void;
 }
 
 export interface ExecutionOutput {
@@ -92,6 +97,7 @@ export class Executor {
       const step = steps[i];
       this.deps.onProgress?.(i + 1, steps.length, stepLabel(step));
       await this.runStep(step);
+      this.deps.onStepComplete?.(i, stepLabel(step), { ...this.outputs });
       await this.pause(this.job.hbe.step_delays_ms?.[i] ?? this.job.hbe.hbe_delay_ms);
     }
     return { outputs: this.outputs, screenshot_b64: this.screenshot };

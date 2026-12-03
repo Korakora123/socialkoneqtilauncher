@@ -440,6 +440,17 @@ export interface HbePlan {
 export interface JobProgressRequest { job_id: string; step_index: number; step_total: number; label: string }
 export interface JobProgressResponse { ok: true; cancel: boolean }
 
+/** POST /agent/checkpoint — GAP-24 step-level crash-safe resume */
+export interface JobCheckpointRequest {
+  job_id: string;
+  step_index: number;
+  step_name: string;
+  outputs?: Record<string, unknown>;
+}
+export interface JobCheckpointResponse { ok: true }
+export interface CheckpointEntry { step_index: number; step_name: string; outputs: Record<string, unknown> | null }
+export interface JobCheckpointListResponse { checkpoints: CheckpointEntry[] }
+
 /** POST /agent/result */
 export interface JobResultRequest {
   job_id: string;

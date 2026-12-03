@@ -28,6 +28,7 @@ function makeRuntime(opts: { jobs?: Job[][]; active?: boolean[] } = {}) {
     jobs: vi.fn(async () => ({ jobs: queue.shift() ?? [] })),
     playbook: vi.fn(async () => playbook([{ id: 'u', action: 'extract_url', as: 'url' }])),
     progress: vi.fn(async () => ({ ok: true, cancel: false })),
+    checkpoint: vi.fn(async () => ({ ok: true })),
     result: vi.fn(async () => ({ ok: true })),
     healthCheck: vi.fn(async () => ({ job_id: 'hc-1' })),
     profileHealth: vi.fn(async () => ({})),
