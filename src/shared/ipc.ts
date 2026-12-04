@@ -121,10 +121,13 @@ export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: { message
 
 export interface UpdateCheckResult { available: boolean; version: string | null; message: string }
 
+export interface UpdateReadyInfo { version: string }
+
 /** The API exposed on `window.sk` by preload.ts. */
 export interface SkBridge {
   getSnapshot(): Promise<AgentSnapshot>;
   onSnapshot(cb: (s: AgentSnapshot) => void): () => void;
+  onUpdateReady(cb: (info: UpdateReadyInfo) => void): () => void;
   getSettings(): Promise<SettingsView>;
   saveSettings(update: SettingsUpdate): Promise<IpcResult<SettingsView>>;
   validateKey(): Promise<IpcResult<ValidateKeyResponse>>;
@@ -147,6 +150,7 @@ export interface SkBridge {
   /** Restores the newest local session backup into the profile, then queues a login check. */
   restoreSession(adspowerProfileId: string, platform: string, profileId?: number): Promise<IpcResult<{ restored: number; health_job_id: string | null }>>;
   checkForUpdates(): Promise<IpcResult<UpdateCheckResult>>;
+  quitAndInstall(): Promise<void>;
   openDashboard(): Promise<void>;
 }
 
@@ -169,5 +173,7 @@ export const IPC = {
   getSessionBackups: 'sk:get-session-backups',
   restoreSession: 'sk:restore-session',
   checkForUpdates: 'sk:check-updates',
+  updateReady: 'sk:update-ready',
+  quitAndInstall: 'sk:quit-and-install',
   openDashboard: 'sk:open-dashboard',
 } as const;

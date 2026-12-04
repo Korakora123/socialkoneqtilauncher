@@ -87,6 +87,7 @@ export class FakeDriver implements PageDriver {
     if (!this.present.has(selector)) throw new TimeoutError('Timeout 30000ms exceeded');
   }
   async scroll(px: number): Promise<void> { this.calls.push(`scroll ${px}`); }
+  async scrollTo(selector: string): Promise<void> { this.calls.push(`scrollTo ${selector}`); }
   async read(selector: string, attr: string | undefined): Promise<string | null> {
     if (!this.present.has(selector)) throw new TimeoutError('Timeout 30000ms exceeded');
     return this.values[attr ? `${selector}@${attr}` : selector] ?? null;

@@ -3,7 +3,7 @@
  * contextIsolation: true, nodeIntegration: false, sandbox: true.
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import { IPC, type AgentSnapshot, type SkBridge } from './src/shared/ipc';
+import { IPC, type AgentSnapshot, type SkBridge, type UpdateReadyInfo } from './src/shared/ipc';
 
 const api: SkBridge = {
   getSnapshot: () => ipcRenderer.invoke(IPC.getSnapshot),
@@ -11,6 +11,11 @@ const api: SkBridge = {
     const listener = (_e: IpcRendererEvent, s: AgentSnapshot): void => cb(s);
     ipcRenderer.on(IPC.snapshot, listener);
     return () => { ipcRenderer.removeListener(IPC.snapshot, listener); };
+  },
+  onUpdateReady: (cb) => {
+    const listener = (_e: IpcRendererEvent, info: UpdateReadyInfo): void => cb(info);
+    ipcRenderer.on(IPC.updateReady, listener);
+    return () => { ipcRenderer.removeListener(IPC.updateReady, listener); };
   },
   getSettings: () => ipcRenderer.invoke(IPC.getSettings),
   saveSettings: (u) => ipcRenderer.invoke(IPC.saveSettings, u),
@@ -28,6 +33,7 @@ const api: SkBridge = {
   getSessionBackups: (ids) => ipcRenderer.invoke(IPC.getSessionBackups, ids),
   restoreSession: (adsId, platform, profileId) => ipcRenderer.invoke(IPC.restoreSession, adsId, platform, profileId),
   checkForUpdates: () => ipcRenderer.invoke(IPC.checkForUpdates),
+  quitAndInstall: () => ipcRenderer.invoke(IPC.quitAndInstall),
   openDashboard: () => ipcRenderer.invoke(IPC.openDashboard),
 };
 

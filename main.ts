@@ -59,6 +59,7 @@ async function boot(): Promise<void> {
     onLatestVersion: () => { void checkForUpdates(false); },
   });
 
+  setupAutoUpdaterEvents();
   registerIpc();
   createTray();
   if (!startHidden()) createWindow();
@@ -174,6 +175,15 @@ function applyAutoStart(enabled: boolean): void {
   app.setLoginItemSettings({ openAtLogin: enabled, args: ['--hidden'] });
 }
 
+function setupAutoUpdaterEvents(): void {
+  autoUpdater.on('update-downloaded', (info) => {
+    const v: string = typeof info?.version === 'string' ? info.version : 'latest';
+    logger.info('update downloaded', { version: v });
+    win?.webContents.send(IPC.updateReady, { version: v });
+    tray?.setToolTip(`SocialKoneqti Agent — v${v} ready to install · Quit to update`);
+  });
+}
+
 async function checkForUpdates(interactive: boolean): Promise<UpdateCheckResult> {
   if (!app.isPackaged) return { available: false, version: null, message: 'Updates are checked in the installed app only' };
   try {
@@ -270,5 +280,6 @@ function registerIpc(): void {
   ipcMain.handle(IPC.restoreSession, (_e, adsId: string, platform: string, profileId?: number) =>
     wrap(() => rt().restoreProfileSession(String(adsId), String(platform), typeof profileId === 'number' ? profileId : undefined)));
   ipcMain.handle(IPC.checkForUpdates, () => wrap(() => checkForUpdates(false)));
+  ipcMain.handle(IPC.quitAndInstall, () => { autoUpdater.quitAndInstall(false, true); });
   ipcMain.handle(IPC.openDashboard, () => shell.openExternal(DASHBOARD_URL));
 }

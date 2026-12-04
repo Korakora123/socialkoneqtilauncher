@@ -13,9 +13,11 @@ export function Settings({ snap }: { snap: AgentSnapshot }): JSX.Element {
   const [adsKey, setAdsKey] = useState('');
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
+  const [updateReady, setUpdateReady] = useState<string | null>(null);
 
   useEffect(() => {
     void sk.getSettings().then((v) => { setS(v); setBrainUrl(v.brain_url); setAdsUrl(v.adspower_url); });
+    return sk.onUpdateReady((info) => setUpdateReady(info.version));
   }, []);
 
   if (!s) return <div className="text-ink-2">Loading…</div>;
@@ -142,6 +144,15 @@ export function Settings({ snap }: { snap: AgentSnapshot }): JSX.Element {
           <span className="text-ink-2">Version {s.version}{snap.latest_version && snap.latest_version !== s.version ? ` · ${snap.latest_version} available` : ''}</span>
           <button type="button" className="btn-ghost btn-sm" onClick={() => void updates()}>Check for updates</button>
         </div>
+        {updateReady && (
+          <div className="mt-3 flex items-center justify-between rounded-lg border border-mint/30 bg-mint/10 px-3 py-2 text-sm">
+            <span className="text-mint">v{updateReady} downloaded — quit the app to install</span>
+            <button type="button" className="btn-sm ml-3 rounded bg-mint px-3 py-1 font-medium text-navy-1 hover:bg-mint/90"
+              onClick={() => void sk.quitAndInstall()}>
+              Quit &amp; Install
+            </button>
+          </div>
+        )}
       </Card>
 
       {msg && <Notice kind={msg.kind}>{msg.text}{msg.details && <Details text={msg.details} />}</Notice>}
