@@ -112,6 +112,7 @@ export class PlaywrightDriver implements PageDriver {
     await this.page.locator(selector).first().setInputFiles(filePaths, { timeout: timeoutMs });
   }
   async scroll(pixels: number): Promise<void> { await this.page.mouse.wheel(0, pixels); }
+  async scrollTo(selector: string): Promise<void> { await this.page.locator(selector).first().scrollIntoViewIfNeeded(); }
   async read(selector: string, attr: string | undefined, timeoutMs: number): Promise<string | null> {
     const loc = this.page.locator(selector).first();
     await loc.waitFor({ state: 'attached', timeout: timeoutMs });

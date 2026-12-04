@@ -539,7 +539,13 @@ export type PlaybookStep =
   | { id: string; action: 'backup_session'; as?: string; label?: string }
   | { id: string; action: 'restore_session'; as?: string; optional?: boolean; label?: string }
   /** GAP-24: checks the brain's transaction_log before the final post step; skips if already posted. */
-  | { id: string; action: 'check_already_posted'; label?: string };
+  | { id: string; action: 'check_already_posted'; label?: string }
+  | { id: string; action: 'scroll_to'; selector: string; label?: string }
+  | { id: string; action: 'output_inc'; key: string; value?: number; label?: string }
+  | { id: string; action: 'if_truthy'; value: string; then: PlaybookStep[]; else?: PlaybookStep[]; label?: string }
+  | { id: string; action: 'sleep'; ms: number | string; label?: string }
+  | { id: string; action: 'keyboard'; key: string; label?: string }
+  | { id: string; action: 'type_product_ids'; selector?: string; product_ids: string; optional?: boolean; condition?: string; label?: string };
 
 // ───────────────────────────────── client portal ─────────────────────────────────
 

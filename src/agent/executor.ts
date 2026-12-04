@@ -20,6 +20,7 @@ export const KNOWN_ACTIONS: ReadonlySet<PlaybookStep['action']> = new Set<Playbo
   'goto', 'wait_for', 'click', 'click_text', 'type', 'press', 'upload', 'scroll', 'delay', 'think',
   'assert', 'extract', 'extract_url', 'extract_list', 'if_exists', 'foreach', 'screenshot',
   'backup_session', 'restore_session', 'check_already_posted',
+  'scroll_to', 'output_inc', 'if_truthy', 'sleep', 'keyboard', 'type_product_ids',
 ]);
 
 export interface ExecutorDeps {
@@ -63,7 +64,7 @@ export function findUnknownAction(steps: PlaybookStep[]): { id: string; action: 
   for (const s of steps) {
     if (!KNOWN_ACTIONS.has(s.action)) return { id: String((s as { id?: unknown }).id ?? ''), action: String(s.action) };
     const nested = s.action === 'foreach' ? s.steps ?? []
-      : s.action === 'if_exists' ? [...(s.then ?? []), ...(s.else ?? [])] : [];
+      : (s.action === 'if_exists' || s.action === 'if_truthy') ? [...(s.then ?? []), ...(s.else ?? [])] : [];
     const hit = findUnknownAction(nested);
     if (hit) return hit;
   }
@@ -334,6 +335,8 @@ export class Executor {
         return;
       }
       case 'extract': {
+        // Multi-field extract (fields-based, no selector) is a future feature; skip gracefully.
+        if (!step.selector) return;
         const attr = step.attr || undefined;
         let value: string | null;
         try {
@@ -413,6 +416,48 @@ export class Executor {
         if (this.deps.checkAlreadyPosted) {
           const alreadyPosted = await this.deps.checkAlreadyPosted().catch(() => false);
           if (alreadyPosted) throw new AgentError('CANCELLED', '__already_posted__');
+        }
+        return;
+      }
+      case 'scroll_to': {
+        await this.guarded(id, () => d.scrollTo(step.selector), true);
+        return;
+      }
+      case 'output_inc': {
+        const cur = Number(this.outputs[step.key] ?? 0);
+        this.outputs[step.key] = cur + (step.value ?? 1);
+        return;
+      }
+      case 'if_truthy': {
+        const val = resolveTemplate(step.value, this.ctx);
+        const truthy = val !== false && val !== null && val !== undefined && val !== '' && val !== 0;
+        await this.runSteps(truthy ? step.then ?? [] : step.else ?? []);
+        return;
+      }
+      case 'sleep': {
+        const v = Number(resolveTemplate(step.ms, this.ctx));
+        if (!Number.isFinite(v)) throw new AgentError('UNKNOWN', 'Sleep value is not a number', id);
+        await this.pause(v);
+        return;
+      }
+      case 'keyboard': {
+        await this.guarded(id, () => d.press(step.key));
+        return;
+      }
+      case 'type_product_ids': {
+        const rawIds: unknown = resolveTemplate(step.product_ids, this.ctx);
+        const ids = (Array.isArray(rawIds) ? rawIds : typeof rawIds === 'string' ? rawIds.split(',') : [])
+          .map((x) => String(x).trim()).filter((x) => x.length > 0);
+        if (ids.length === 0) {
+          if (step.optional) return;
+          throw new AgentError('UNKNOWN', 'type_product_ids: no product IDs to enter', id);
+        }
+        const selector = step.selector ?? 'input[placeholder*="product"], input[name*="product"]';
+        await this.guarded(id, () => d.focus(selector, true, DEFAULT_STEP_TIMEOUT_MS), true);
+        for (const pid of ids) {
+          for (const ch of pid) await this.guarded(id, () => d.typeChar(ch));
+          await this.guarded(id, () => d.press('Enter'));
+          await this.pause(this.job.hbe.hbe_delay_ms);
         }
         return;
       }

@@ -32,6 +32,7 @@ export interface PageDriver {
   press(key: string): Promise<void>;
   setInputFiles(selector: string, filePaths: string[], timeoutMs: number): Promise<void>;
   scroll(pixels: number): Promise<void>;
+  scrollTo(selector: string): Promise<void>;
   read(selector: string, attr: string | undefined, timeoutMs: number): Promise<string | null>;
   readList(selector: string, fields: Record<string, ListField>, limit: number | undefined): Promise<Array<Record<string, string | null>>>;
   screenshot(): Promise<Buffer>;

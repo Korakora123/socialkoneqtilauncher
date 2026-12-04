@@ -95,6 +95,7 @@ class PermissiveDriver implements PageDriver {
   async press(key: string): Promise<void> { this.rec(key); }
   async setInputFiles(selector: string, paths: string[]): Promise<void> { this.rec(selector); expect(paths.length).toBeGreaterThan(0); }
   async scroll(): Promise<void> {}
+  async scrollTo(): Promise<void> {}
   async read(selector: string, attr: string | undefined): Promise<string | null> { this.rec(selector, attr ?? ''); return 'x'; }
   async readList(selector: string, fields: Record<string, ListField>): Promise<Array<Record<string, string | null>>> {
     this.rec(selector, ...Object.values(fields).flatMap((f) => [f.selector ?? '', f.attr ?? '']));
@@ -115,6 +116,7 @@ function stepActions(steps: PlaybookStep[], out: Set<string> = new Set()): Set<s
     out.add(s.action);
     if (s.action === 'foreach') stepActions(s.steps, out);
     if (s.action === 'if_exists') { stepActions(s.then, out); stepActions(s.else ?? [], out); }
+    if (s.action === 'if_truthy') { stepActions(s.then, out); stepActions(s.else ?? [], out); }
   }
   return out;
 }
