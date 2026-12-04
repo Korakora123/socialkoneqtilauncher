@@ -287,6 +287,14 @@ export class AgentRuntime {
             this.log.warn('checkpoint report failed', { job_id: j.id, step_index: stepIndex, reason: String(e).slice(0, 80) });
           });
         },
+        checkAlreadyPosted: async (j) => {
+          try {
+            const r = await this.brain.postedCheck(j.id);
+            return r.already_posted;
+          } catch {
+            return false; // On network error, don't block — let the brain's lease hook catch it
+          }
+        },
       }, signal);
       await this.report(result, job);
     } finally {

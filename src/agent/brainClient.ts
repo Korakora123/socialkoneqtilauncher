@@ -94,6 +94,8 @@ export class BrainClient {
   checkpoint(req: JobCheckpointRequest): Promise<{ ok: true }> { return this.post('/agent/checkpoint', req); }
   /** GAP-24: fetch completed checkpoints for a job (used to decide resume_from_step). */
   getCheckpoints(jobId: string): Promise<JobCheckpointListResponse> { return this.get(`/agent/checkpoint/${encodeURIComponent(jobId)}`); }
+  /** GAP-24: check if a post already went live (duplicate-post guard before the final click). */
+  postedCheck(jobId: string): Promise<{ already_posted: boolean }> { return this.get(`/agent/posted-check?job_id=${encodeURIComponent(jobId)}`); }
 
   profiles(): Promise<AgentProfilesResponse> { return this.get('/agent/profiles'); }
   upsertProfile(req: AgentUpsertProfileRequest): Promise<unknown> { return this.post('/agent/profiles', req); }

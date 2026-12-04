@@ -537,7 +537,9 @@ export type PlaybookStep =
   /** Protocol 5 (profile corruption): save/restore the profile's cookies + localStorage in an encrypted file
    *  ON THE USER'S PC ONLY (never sent to the brain). outputs[as] = number of cookies saved/restored. */
   | { id: string; action: 'backup_session'; as?: string; label?: string }
-  | { id: string; action: 'restore_session'; as?: string; optional?: boolean; label?: string };
+  | { id: string; action: 'restore_session'; as?: string; optional?: boolean; label?: string }
+  /** GAP-24: checks the brain's transaction_log before the final post step; skips if already posted. */
+  | { id: string; action: 'check_already_posted'; label?: string };
 
 // ───────────────────────────────── client portal ─────────────────────────────────
 

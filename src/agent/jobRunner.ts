@@ -35,6 +35,11 @@ export interface JobRunnerDeps {
    * Fire-and-forget in the caller; errors are logged and swallowed.
    */
   reportCheckpoint?: (job: Job, stepIndex: number, stepName: string, outputs: Record<string, unknown>) => void;
+  /**
+   * GAP-24: duplicate-post guard. Returns true when the brain already has POSTING_COMPLETE
+   * for this job's post_id. Passed to the executor for the check_already_posted step.
+   */
+  checkAlreadyPosted?: (job: Job) => Promise<boolean>;
 }
 
 const cancelledByBrain = (): AgentError => new AgentError('CANCELLED', 'Cancelled by the brain');
@@ -110,6 +115,7 @@ export async function executeJob(job: Job, deps: JobRunnerDeps, signal?: AbortSi
       onStepComplete: (stepIndex, stepName, outputs) => {
         deps.reportCheckpoint?.(job, stepIndex, stepName, outputs);
       },
+      ...(deps.checkAlreadyPosted ? { checkAlreadyPosted: () => deps.checkAlreadyPosted!(job) } : {}),
     });
     return {
       ...base,
@@ -120,6 +126,12 @@ export async function executeJob(job: Job, deps: JobRunnerDeps, signal?: AbortSi
     };
   } catch (e) {
     const err = e instanceof AgentError ? e : new AgentError('UNKNOWN', errorMessage(e));
+    // GAP-24: duplicate-post guard — executor threw CANCELLED with this sentinel when the
+    // brain's transaction_log already shows POSTING_COMPLETE. Treat as success, not cancellation.
+    if (err.code === 'CANCELLED' && err.message === '__already_posted__') {
+      deps.logger.info('post already live — skipping re-post', { job_id: job.id, type: job.type });
+      return { ...base, status: 'success', finished_at: now().toISOString(), outputs: {} };
+    }
     let screenshot: string | undefined;
     if (session && err.code !== 'CANCELLED') {
       try { screenshot = (await session.driver.screenshot()).toString('base64'); } catch { /* evidence is best effort */ }

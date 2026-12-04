@@ -19,7 +19,7 @@ export const DEFAULT_NAV_TIMEOUT_MS = 60_000;
 export const KNOWN_ACTIONS: ReadonlySet<PlaybookStep['action']> = new Set<PlaybookStep['action']>([
   'goto', 'wait_for', 'click', 'click_text', 'type', 'press', 'upload', 'scroll', 'delay', 'think',
   'assert', 'extract', 'extract_url', 'extract_list', 'if_exists', 'foreach', 'screenshot',
-  'backup_session', 'restore_session',
+  'backup_session', 'restore_session', 'check_already_posted',
 ]);
 
 export interface ExecutorDeps {
@@ -37,6 +37,11 @@ export interface ExecutorDeps {
    * Fire-and-forget — errors must not propagate to the caller.
    */
   onStepComplete?: (stepIndex: number, stepName: string, outputs: Record<string, unknown>) => void;
+  /**
+   * GAP-24: duplicate-post guard. Called by the check_already_posted step.
+   * Returns true when the brain's transaction_log confirms the post already went live.
+   */
+  checkAlreadyPosted?: () => Promise<boolean>;
 }
 
 export interface ExecutionOutput {
@@ -399,6 +404,16 @@ export class Executor {
         const n = await this.guarded(id, () => restoreSession(d, store, this.job.adspower_profile_id, this.job.platform, (url) => this.navigate(url, id)));
         if (n === null && !step.optional) throw noBackupError(id);
         if (step.as) this.outputs[step.as] = n ?? 0;
+        return;
+      }
+      case 'check_already_posted': {
+        // GAP-24: query the brain's transaction_log before the final post click.
+        // If the post already went live (crash+retry scenario), throw CANCELLED so
+        // the jobRunner records a success and skips re-posting.
+        if (this.deps.checkAlreadyPosted) {
+          const alreadyPosted = await this.deps.checkAlreadyPosted().catch(() => false);
+          if (alreadyPosted) throw new AgentError('CANCELLED', '__already_posted__');
+        }
         return;
       }
       default: {
